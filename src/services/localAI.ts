@@ -340,8 +340,8 @@ export async function streamMessage(
   // maximizes total free throughput. Must match convex/geminiModels.ts
   // GEMINI_MODELS.chat.
   const MODELS = [
-    "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3-flash",
-    "gemini-2.5-flash-lite", "gemini-2.5-flash",
+    "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3-flash-preview",
+    "gemini-2.5-flash-lite", "gemini-3.5-flash-lite",
   ];
   const MAX_RETRIES = 2; // per model
 

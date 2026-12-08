@@ -7,21 +7,28 @@
 // limited, not just a quality fallback.
 //
 // Free-tier quota per model (RPM/RPD limits — Google AI Studio, checked
-// 2026-07-31). gemini-2.0-flash is gone from the account's model list, so it
-// was dropped from every chain below.
+// 2026-07-31; Gemini 4 Hydrogen from third-party reports, Dec 2026).
 //
-//   gemini-3.6-flash       — newest; RPM 5, RPD 20  — authoring new questions only
-//   gemini-3.5-flash       — balanced, multimodal, best default quality; RPM 5, RPD 20
-//   gemini-3.5-flash-lite  — newest lightweight; RPM 15, RPD 500 — theme rewrites
+//   gemini-4-hydrogen      — only Gemini 4 model on the free tier; ~RPD 20
+//   gemini-3.8-flash       — newest flash; RPM 5, RPD 20
+//   gemini-3.6-flash       — balanced, multimodal; RPM 5, RPD 20
+//   gemini-3.5-flash-lite  — newest lightweight; RPM 15, RPD 500
 //   gemini-3.1-flash-lite  — RPM 15, RPD 500 — high-frequency, lightweight/cheap
-//   gemini-3-flash         — general-purpose; RPM 5, RPD 20
-//   gemini-2.5-flash       — previous-gen balanced model; RPM 5, RPD 20, separate quota
-//   gemini-2.5-flash-lite  — previous-gen lightweight model; RPM 10, RPD 20, separate quota
+//   gemini-3-flash-preview — deprecated preview, no shutdown date; RPM 5, RPD 20
+//   gemini-2.5-flash-lite  — previous-gen lightweight model; RPM 10, RPD 20
+//
+// Dead names, re-checked 2026-12-08 — Google keeps answering them, but with
+// another model, so listing them only spent a fallback slot on a model already
+// in the chain:
+//   gemini-3.5-flash → 3.6 Flash (since Oct 2026)
+//   gemini-3.7-flash → 3.8 Flash
+//   gemini-2.5-flash → 3.5 Flash-Lite (since 1 Dec 2026)
+//   gemini-3-flash   — never a model id; the model is gemini-3-flash-preview
 //
 // The two *-flash-lite models carry ~25x the daily quota of every other
 // model here, so any high-volume task (chat, rewrite, analysis) leads with
 // one of them for throughput; quality-first tasks (grading, vision) still
-// lead with a heavier model and fall back to the lite pair last.
+// lead with a heavier model and fall back to the lite models last.
 
 export const GEMINI_MODELS = {
   // User-facing tutor chat: highest request volume of any task (every student
@@ -30,35 +37,47 @@ export const GEMINI_MODELS = {
   // simple enough that lite handles them well. Heavier models are fallback
   // only, for when lite itself is rate-limited.
   chat: [
-    "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3-flash",
-    "gemini-2.5-flash-lite", "gemini-2.5-flash",
+    "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3-flash-preview",
+    "gemini-2.5-flash-lite", "gemini-3.5-flash-lite",
   ],
   // Proof-step grading: correctness matters most, lite/older models last.
   grading: [
-    "gemini-3.5-flash", "gemini-3-flash", "gemini-2.5-flash",
+    "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview",
     "gemini-3.1-flash-lite", "gemini-2.5-flash-lite",
   ],
   // Authoring brand-new bagrut-style questions (questionGen cron). Newest
   // model first because a wrong question costs more than a skipped batch;
-  // one fallback so a 429 on 3.6 doesn't idle the run. Deliberately short —
+  // one fallback so a 429 on 3.8 doesn't idle the run. Deliberately short —
   // older models write weaker questions and the run is manual anyway.
-  authoring: ["gemini-3.6-flash", "gemini-3.5-flash"],
+  authoring: ["gemini-3.8-flash", "gemini-3.6-flash"],
   // Homework theme personalization (ai.personalizeHomework). Lite models only:
   // it's a rewrite with the math frozen, not reasoning.
   rewrite: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
   // Background conversation analysis: cheap model first, same reasoning as rewrite.
   analysis: [
-    "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3-flash",
-    "gemini-2.5-flash-lite", "gemini-2.5-flash",
+    "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3-flash-preview",
+    "gemini-2.5-flash-lite", "gemini-3.5-flash-lite",
   ],
   // Notebook-photo / question-image reading: needs real multimodal reasoning to
   // read messy handwriting reliably, so quality first like grading. Lite models
   // are fallback only if the good ones are rate-limited.
   vision: [
-    "gemini-3.5-flash", "gemini-3-flash", "gemini-2.5-flash",
+    "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview",
     "gemini-3.1-flash-lite", "gemini-2.5-flash-lite",
   ],
+  // Teacher packet import (packetPipeline → geminiJson): reading and solving a
+  // whole PDF, so quality first. Server-side only; each model is sent the least
+  // thinking it accepts (leastThinking) so thought can't eat the JSON.
+  packet: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash-lite"],
 } as const;
+
+// The least thinking a model accepts. 2.5 switches off with a budget of 0.
+// Gemini 3+ can't switch off and takes a level instead: 3.5 Flash-Lite answers
+// a budget of 0 with 400, and 3.8 Flash / 4 Hydrogen refuse even "minimal".
+export function leastThinking(model: string) {
+  if (model.startsWith("gemini-2.")) return { thinkingBudget: 0 };
+  return { thinkingLevel: /^gemini-(3\.[78]-flash|4-)/.test(model) ? "low" : "minimal" };
+}
 
 export type GeminiTask = keyof typeof GEMINI_MODELS;
 
