@@ -6,6 +6,8 @@
 // budget, and — critically — the response's `finishReason`, so callers can
 // detect MAX_TOKENS truncation and split a chunk instead of losing it.
 
+import { GEMINI_MODELS, leastThinking } from "./geminiModels";
+
 export type GeminiPart =
   | { text: string }
   | { inlineData: { mimeType: string; data: string } }
@@ -112,12 +114,7 @@ export interface GeminiJsonOptions {
   systemInstruction?: string;
   temperature?: number;        // default 0.2
   maxOutputTokens?: number;    // default 16000 (solve calls pass ~32000)
-  // Gemini 2.5 thinks by default and its thinking tokens COUNT AGAINST
-  // maxOutputTokens — a hard (e.g. geometry-proof) batch can burn the whole
-  // budget on thought and return an empty/truncated JSON with MAX_TOKENS.
-  // Default 0 = thinking off; raise deliberately if a pass needs it.
-  thinkingBudget?: number;
-  models?: string[];           // default fallback chain
+  models?: readonly string[];  // default GEMINI_MODELS.packet
   maxRetriesPerModel?: number; // default 4 (backoff attempts per model)
   baseDelayMs?: number;        // default 1500 (5xx exponential backoff base)
   rateLimitDelayMs?: number;   // default 20000 (429 wait unit; ×attempt)
@@ -130,7 +127,6 @@ export interface GeminiJsonResult {
   model: string;        // the model that produced the result
 }
 
-const DEFAULT_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -146,11 +142,15 @@ export async function geminiJson(opts: GeminiJsonOptions): Promise<GeminiJsonRes
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY not set");
 
-  const models = opts.models ?? DEFAULT_MODELS;
+  const models = opts.models ?? GEMINI_MODELS.packet;
   const maxRetries = opts.maxRetriesPerModel ?? 4;
   const baseDelay = opts.baseDelayMs ?? 1500; // 1.5s → 3s → 6s per model on 429/5xx
 
-  const body = {
+  // Flash models think by default and their thinking tokens COUNT AGAINST
+  // maxOutputTokens — a hard (e.g. geometry-proof) batch can burn the whole
+  // budget on thought and return an empty/truncated JSON with MAX_TOKENS. So
+  // each model gets the least thinking it accepts, which differs by model.
+  const bodyFor = (model: string) => ({
     contents: [{ role: "user", parts: opts.parts }],
     ...(opts.systemInstruction
       ? { systemInstruction: { parts: [{ text: opts.systemInstruction }] } }
@@ -159,9 +159,9 @@ export async function geminiJson(opts: GeminiJsonOptions): Promise<GeminiJsonRes
       responseMimeType: "application/json",
       temperature: opts.temperature ?? 0.2,
       maxOutputTokens: opts.maxOutputTokens ?? 16000,
-      thinkingConfig: { thinkingBudget: opts.thinkingBudget ?? 0 },
+      thinkingConfig: leastThinking(model),
     },
-  };
+  });
 
   let lastError: Error | null = null;
 
@@ -179,7 +179,7 @@ export async function geminiJson(opts: GeminiJsonOptions): Promise<GeminiJsonRes
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
+            body: JSON.stringify(bodyFor(model)),
             signal: opts.signal,
           },
         );
