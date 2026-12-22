@@ -6,7 +6,6 @@ Faraday") behind a server-side proxy.
 
 ## Behavior (every session, no reminder needed)
 
-- **Caveman.** Talk terse. Use the `caveman` skill. Full technical accuracy, no filler.
 - **Ponytail.** Use the `ponytail` skill on every coding task. Delete before adding. Stdlib and native before deps. Shortest working diff.
 - **Graphify first.** Before answering anything about this codebase, run `graphify query "<question>"`. It beats grep. `graphify update .` after every commit.
 - **Verify before asserting.** Trace consumers before calling code dead — three "safe" cuts this project audited turned out load-bearing. Grep every caller first.
