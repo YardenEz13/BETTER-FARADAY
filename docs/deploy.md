@@ -10,9 +10,9 @@ Convex project: `cobalt-apollo` (team `yarden-etz-gmail-com`)
 
 ## Deploying backend changes to prod
 
-```bash
-npx convex deploy -y        # pushes convex/ to the prod deployment
-```
+Pushing `master` deploys `convex/` to prod: the `deploy-convex` job in `.github/workflows/ci.yml` runs
+`npx convex deploy -y` after the checks pass. It needs the `CONVEX_DEPLOY_KEY` secret and skips the deploy,
+with a warning, when that is missing. The frontend deploys through Vercel's own hook.
 
 ## One-time prod setup — status
 
@@ -20,7 +20,7 @@ npx convex deploy -y        # pushes convex/ to the prod deployment
 |---|---|
 | `npx convex deploy` (create prod) | ✅ done |
 | Seed topics: `npx convex run seedTopics:seedTopics --prod` | ✅ done (5 topics) |
-| Seed questions: `seedBagrut:seedBagrutQuestions`, `seedGeometry:seedGeometryProof`, `seedGeometryQuestions:addGeometryQuestions`, `addMore:addQuestions` (all `--prod`) | ✅ done (100 + 1 + 10 + 10) |
+| Seed questions: `seedBagrut:seedBagrutQuestions`, `seedGeometry:seedGeometryProof`, `seedGeometryQuestions:addGeometryQuestions` (all `--prod`), plus 10 from a since-removed `addMore` script | ✅ done (100 + 1 + 10 + 10) |
 | `npx convex env set GEMINI_API_KEY <key> --prod` | ✅ done — `/health` returns `aiEnabled: true` |
 | ~~Themed-question precompute backfill~~ | ❌ **removed.** The pipeline was deleted — it cost 3.7 GB/month of database bandwidth. The ~10.5k rows it already generated are still served; nothing generates more. See `docs/convex-budget.md`. |
 | Vercel prod env vars (dashboard → Project → Settings → Environment Variables, scope Production): `VITE_CONVEX_URL=https://befitting-panther-27.convex.cloud`, `VITE_SENTRY_DSN=<from sentry.io project>`, `SENTRY_AUTH_TOKEN=<sentry org token>` — then redeploy | ⚠️ manual |
@@ -50,6 +50,5 @@ the "כיתת בדיקות E2E" classroom afterwards from the dashboard.
 
 ## Notes
 
-- Seed/clear functions are `internalMutation`s — callable only via
+- Seed functions are `internalMutation`s — callable only via
   `npx convex run` or the dashboard, never from the client bundle.
-- `convex/clear.ts` deletes ALL topics and questions. Never run it on prod.

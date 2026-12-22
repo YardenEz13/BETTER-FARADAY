@@ -7,7 +7,7 @@ Faraday") behind a server-side proxy.
 ## Behavior (every session, no reminder needed)
 
 - **Ponytail.** Use the `ponytail` skill on every coding task. Delete before adding. Stdlib and native before deps. Shortest working diff.
-- **Graphify first.** Before answering anything about this codebase, run `graphify query "<question>"`. It beats grep. `graphify update .` after every commit.
+- **Graphify first.** Before answering anything about this codebase, run `graphify query "<question>"`. It beats grep. `graphify update .` (no API cost), then push, after every commit. `GRAPH_REPORT.md` only for architecture review.
 - **Verify before asserting.** Trace consumers before calling code dead — three "safe" cuts this project audited turned out load-bearing. Grep every caller first.
 
 ## Branches
@@ -21,7 +21,6 @@ work → green-torch → master → prod
 
 - Check out `green-torch` at session start (create from `origin/green-torch` if missing). Never commit to `master` directly.
 - Merge `green-torch` → `master` only when asked. **Pushing `master` deploys Convex to prod** via `.github/workflows/ci.yml`, so that merge is a production release.
-- `graphify update .` then push, after every commit.
 - Preview URL for `green-torch`:
   `https://better-faraday-git-green-torch-yardenez13s-projects.vercel.app`
   It is built against the **dev** Convex deployment, not prod — the client URL
@@ -61,13 +60,7 @@ and `4db9062` rather than merging the branch.
 
 ## Commands
 
-```
-npm run dev      # vite dev server
-npm run build    # tsc -b && vite build (this is the typecheck)
-npm run lint     # eslint + design-lint
-npm test         # vitest
-npm run test:e2e # playwright (needs a live Convex backend + seedE2E:seed)
-```
+`npm run build` is the typecheck. `npm run test:e2e` needs a live Convex backend plus `npx convex run seedE2E:seed`.
 
 Convex: `npx convex dev` for local. **Never `npx convex dev --prod`** — it points
 `.env.local` at production and local dev then writes real student data. Prod
@@ -93,14 +86,3 @@ Convex agent skills for common tasks can be installed by running
 `npx convex ai-files install`.
 
 <!-- convex-ai-end -->
-
-## graphify
-
-Knowledge graph at `graphify-out/`. `graphify query "<q>"` for questions,
-`graphify path "<A>" "<B>"` for relationships, `graphify explain "<concept>"`
-for one concept. `graphify-out/wiki/index.md` for broad navigation;
-`GRAPH_REPORT.md` only for architecture review. `graphify update .` after
-every commit (AST-only, no API cost).
-
-Not on PATH? Use the full path: `& "$env:APPDATA\Python\Python314\Scripts\graphify.exe"`
-(PowerShell) or `"/c/Users/yarde/AppData/Roaming/Python/Python314/Scripts/graphify.exe"` (bash).
