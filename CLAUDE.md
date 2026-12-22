@@ -76,7 +76,7 @@ and open gaps: `docs/pilot-plan.md`.
 
 ## Watch out
 
-- The question bank is machine-authored and unreviewed. `questionGen` adds more every 75 min, uncapped. Correctness review is a human job; students report bad questions via `questionReports`.
+- The question bank is machine-authored and unreviewed. Nothing adds to it on a schedule; `questionGen:generateBatch` still runs by hand, and `convex/crons.ts` says to schedule it again only behind a human review gate. Correctness review is a human job; students report bad questions via `questionReports`.
 - `studentPowerMap` is an engine, not a screen — `levels.ts` and `homework.ts` read it.
 - No auth yet. `studentId` is a client-supplied arg everywhere; rate limits are abuse-slowdown, not a security boundary.
 
